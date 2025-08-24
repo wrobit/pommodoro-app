@@ -1,30 +1,37 @@
-# Pomodoro app design
+# Pomodoro
 
-*Automatically synced with your [v0.app](https://v0.app) deployments*
+A minimalistic Pomodoro timer designed for focused productivity.
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/ajiizs-projects/v0-pomodoro-app-design)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/projects/9j0qJQci6WC)
+## Features
 
-## Overview
+- **Preset Timers** — Quick selection: 5, 15, 30, or 60 minutes
+- **Custom Duration** — Set any time that fits your workflow
+- **Break Management** — Automatic break suggestions between sessions
+- **Visual Progress** — Circular progress bar with smooth animations
+- **Theme Toggle** — Dark and light modes (defaults to dark)
+- **Completion Feedback** — Elegant sound and confetti celebration
 
-This repository will stay in sync with your deployed chats on [v0.app](https://v0.app).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.app](https://v0.app).
+## Design
 
-## Deployment
+Built with a monochromatic aesthetic using Dank Mono typography and shadcn/ui components. The interface prioritizes clarity and minimal distraction to enhance focus during work sessions.
 
-Your project is live at:
+## Tech Stack
 
-**[https://vercel.com/ajiizs-projects/v0-pomodoro-app-design](https://vercel.com/ajiizs-projects/v0-pomodoro-app-design)**
+- **Next.js 15** — React framework with App Router
+- **TypeScript** — Type-safe development
+- **Tailwind CSS** — Utility-first styling
+- **shadcn/ui** — Component library
+- **next-themes** — Theme management
 
-## Build your app
+## Getting Started
 
-Continue building your app on:
+\`\`\`bash
+npm install
+npm run dev
+\`\`\`
 
-**[https://v0.app/chat/projects/9j0qJQci6WC](https://v0.app/chat/projects/9j0qJQci6WC)**
+Open [http://localhost:3000](http://localhost:3000) to start your focused work session.
 
-## How It Works
+---
 
-1. Create and modify your project using [v0.app](https://v0.app)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+*Built with [v0.app](https://v0.app)*
