@@ -148,6 +148,17 @@ export function PomodoroTimer() {
   const [showConfetti, setShowConfetti] = useState(false)
 
   useEffect(() => {
+    if (isRunning) {
+      const mins = Math.floor(timeLeft / 60)
+      const secs = timeLeft % 60
+      const formattedTime = `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
+      document.title = `pommotime | focusing ${formattedTime}`
+    } else {
+      document.title = "pommotime | focus"
+    }
+  }, [isRunning, timeLeft])
+
+  useEffect(() => {
     let interval: NodeJS.Timeout | null = null
 
     if (isRunning && timeLeft > 0) {

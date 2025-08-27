@@ -17,6 +17,8 @@ export default function HistoryPage() {
   const [history, setHistory] = useState<HistoryEntry[]>([])
 
   useEffect(() => {
+    document.title = "pommotime | history"
+
     const savedHistory = localStorage.getItem("pomodoro-history")
     if (savedHistory) {
       setHistory(JSON.parse(savedHistory))
