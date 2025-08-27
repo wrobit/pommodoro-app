@@ -19,6 +19,44 @@ interface ConfettiParticle {
   opacity: number
 }
 
+interface HistoryEntry {
+  id: string
+  type: "focus" | "break"
+  duration: number
+  completedAt: string
+  date: string
+}
+
+const saveToHistory = (type: "focus" | "break", duration: number) => {
+  const now = new Date()
+  const entry: HistoryEntry = {
+    id: `${Date.now()}-${Math.random()}`,
+    type,
+    duration,
+    completedAt: now.toLocaleTimeString("en-US", {
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+    date: now.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }),
+  }
+
+  const existingHistory = localStorage.getItem("pomodoro-history")
+  const history: HistoryEntry[] = existingHistory ? JSON.parse(existingHistory) : []
+  history.unshift(entry) // Add to beginning of array
+
+  // Keep only last 100 entries
+  if (history.length > 100) {
+    history.splice(100)
+  }
+
+  localStorage.setItem("pomodoro-history", JSON.stringify(history))
+}
+
 function Confetti({ show }: { show: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const particlesRef = useRef<ConfettiParticle[]>([])
@@ -121,6 +159,8 @@ export function PomodoroTimer() {
       setShowConfetti(true)
       setTimeout(() => setShowConfetti(false), 3000) // Hide after 3 seconds
 
+      saveToHistory(isBreak ? "break" : "focus", initialTime)
+
       if (audioRef.current) {
         audioRef.current.play().catch(console.error)
       }
@@ -141,7 +181,7 @@ export function PomodoroTimer() {
     return () => {
       if (interval) clearInterval(interval)
     }
-  }, [isRunning, timeLeft, isBreak])
+  }, [isRunning, timeLeft, isBreak, initialTime])
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60)
