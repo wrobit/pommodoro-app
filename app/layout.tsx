@@ -1,6 +1,7 @@
 import type React from "react"
 import type { Metadata } from "next"
 import { ThemeProvider } from "@/components/theme-provider"
+import { SharedSessionProvider } from "@/contexts/shared-session-context"
 import { Navigation } from "@/components/navigation"
 import "./globals.css"
 
@@ -25,8 +26,10 @@ export default function RootLayout({
       </head>
       <body className="font-mono antialiased">
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange={false}>
-          <Navigation />
-          {children}
+          <SharedSessionProvider>
+            <Navigation />
+            {children}
+          </SharedSessionProvider>
         </ThemeProvider>
       </body>
     </html>
