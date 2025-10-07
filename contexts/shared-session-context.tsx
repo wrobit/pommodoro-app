@@ -84,42 +84,46 @@ const SharedSessionContext = createContext<SharedSessionContextType | null>(null
 
 export function SharedSessionProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(sharedSessionReducer, initialState)
-  const eventSourceRef = useRef<EventSource | null>(null)
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
 
   useEffect(() => {
-    if (state.sessionCode && state.participantId && !eventSourceRef.current) {
-      const eventSource = new EventSource(
-        `/api/sessions/${state.sessionCode}/events?participantId=${state.participantId}`,
-      )
+    if (state.sessionCode && state.participantId && !pollingIntervalRef.current) {
+      dispatch({ type: "SET_CONNECTED", payload: true })
+      dispatch({ type: "SET_ERROR", payload: null })
 
-      eventSource.onopen = () => {
-        dispatch({ type: "SET_CONNECTED", payload: true })
-      }
-
-      eventSource.onmessage = (event) => {
+      const pollSessionState = async () => {
         try {
-          const data = JSON.parse(event.data)
-          if (data.type === "timer-update") {
+          const response = await fetch(`/api/sessions/${state.sessionCode}/state?participantId=${state.participantId}`)
+
+          if (!response.ok) {
+            throw new Error("Failed to fetch session state")
+          }
+
+          const data = await response.json()
+          if (data.success) {
             dispatch({ type: "UPDATE_TIMER", payload: data.timerState })
             dispatch({ type: "SET_PARTICIPANT_COUNT", payload: data.participantCount })
+            dispatch({ type: "SET_CONNECTED", payload: true })
+            dispatch({ type: "SET_ERROR", payload: null })
+          } else {
+            throw new Error(data.error || "Failed to fetch session state")
           }
         } catch (error) {
-          console.error("Error parsing SSE data:", error)
+          console.error("[v0] Polling error:", error)
+          dispatch({ type: "SET_CONNECTED", payload: false })
+          dispatch({ type: "SET_ERROR", payload: "Connection lost. Retrying..." })
         }
       }
 
-      eventSource.onerror = () => {
-        dispatch({ type: "SET_CONNECTED", payload: false })
-        dispatch({ type: "SET_ERROR", payload: "Connection lost" })
-      }
+      pollSessionState()
 
-      eventSourceRef.current = eventSource
+      pollingIntervalRef.current = setInterval(pollSessionState, 1000)
     }
 
     return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close()
-        eventSourceRef.current = null
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current)
+        pollingIntervalRef.current = null
       }
     }
   }, [state.sessionCode, state.participantId])
@@ -194,9 +198,9 @@ export function SharedSessionProvider({ children }: { children: React.ReactNode 
       }
     }
 
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close()
-      eventSourceRef.current = null
+    if (pollingIntervalRef.current) {
+      clearInterval(pollingIntervalRef.current)
+      pollingIntervalRef.current = null
     }
 
     dispatch({ type: "LEAVE_SESSION" })

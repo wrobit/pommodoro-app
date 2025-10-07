@@ -1,23 +1,5 @@
 import type { NextRequest } from "next/server"
-
-// Reference to the same sessions storage
-const sessions = new Map<
-  string,
-  {
-    id: string
-    hostId: string
-    participants: Set<string>
-    timerState: {
-      timeLeft: number
-      initialTime: number
-      isRunning: boolean
-      isBreak: boolean
-      startedAt?: number
-    }
-    createdAt: number
-    lastActivity: number
-  }
->()
+import { sessions } from "@/lib/sessions-store"
 
 export async function GET(request: NextRequest, { params }: { params: { code: string } }) {
   const sessionCode = params.code
@@ -37,11 +19,13 @@ export async function GET(request: NextRequest, { params }: { params: { code: st
     return new Response("Not a participant", { status: 403 })
   }
 
-  // Set up Server-Sent Events
   const encoder = new TextEncoder()
 
   const stream = new ReadableStream({
     start(controller) {
+      // Send initial connection confirmation
+      controller.enqueue(encoder.encode(`: connected\n\n`))
+
       // Send initial state
       const data = JSON.stringify({
         type: "timer-update",
@@ -81,7 +65,7 @@ export async function GET(request: NextRequest, { params }: { params: { code: st
           clearInterval(interval)
           controller.close()
         }
-      }, 1000) // Update every second
+      }, 1000)
 
       // Clean up on close
       request.signal.addEventListener("abort", () => {
@@ -94,8 +78,9 @@ export async function GET(request: NextRequest, { params }: { params: { code: st
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
+      "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
     },
   })
 }
