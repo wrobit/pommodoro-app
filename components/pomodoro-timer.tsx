@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Play, Pause, RotateCcw, Coffee } from "lucide-react"
+import { useSharedSession } from "@/contexts/shared-session-context"
 
 const PRESET_TIMES = [5, 15, 30, 60] // in minutes
 
@@ -139,24 +140,39 @@ function Confetti({ show }: { show: boolean }) {
 }
 
 export function PomodoroTimer() {
-  const [timeLeft, setTimeLeft] = useState(25 * 60) // 25 minutes in seconds
-  const [initialTime, setInitialTime] = useState(25 * 60) // Track initial time for progress calculation
+  const { state: sessionState, updateTimer } = useSharedSession()
+  const isInSharedSession = sessionState.sessionCode !== null
+  const isHost = sessionState.isHost
+
+  const [timeLeft, setTimeLeft] = useState(25 * 60)
+  const [initialTime, setInitialTime] = useState(25 * 60)
   const [isRunning, setIsRunning] = useState(false)
   const [isBreak, setIsBreak] = useState(false)
   const [customTime, setCustomTime] = useState("")
-  const audioRef = useRef<HTMLAudioElement>(null) // Audio reference for completion sound
+  const audioRef = useRef<HTMLAudioElement>(null)
   const [showConfetti, setShowConfetti] = useState(false)
 
   useEffect(() => {
-    if (isRunning) {
-      const mins = Math.floor(timeLeft / 60)
-      const secs = timeLeft % 60
-      const formattedTime = `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
-      document.title = `pommotime | focusing ${formattedTime}`
-    } else {
-      document.title = "pommotime | focus"
+    if (isInSharedSession && !isHost) {
+      // Participants receive timer updates from host
+      setTimeLeft(sessionState.timerState.timeLeft)
+      setInitialTime(sessionState.timerState.initialTime)
+      setIsRunning(sessionState.timerState.isRunning)
+      setIsBreak(sessionState.timerState.isBreak)
     }
-  }, [isRunning, timeLeft])
+  }, [isInSharedSession, isHost, sessionState.timerState])
+
+  useEffect(() => {
+    if (isInSharedSession && isHost) {
+      updateTimer({
+        timeLeft,
+        initialTime,
+        isRunning,
+        isBreak,
+        startedAt: isRunning ? Date.now() : undefined,
+      })
+    }
+  }, [isInSharedSession, isHost, timeLeft, initialTime, isRunning, isBreak, updateTimer])
 
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null
@@ -168,23 +184,23 @@ export function PomodoroTimer() {
     } else if (timeLeft === 0) {
       setIsRunning(false)
       setShowConfetti(true)
-      setTimeout(() => setShowConfetti(false), 3000) // Hide after 3 seconds
+      setTimeout(() => setShowConfetti(false), 3000)
 
       saveToHistory(isBreak ? "break" : "focus", initialTime)
 
       if (audioRef.current) {
         audioRef.current.play().catch(console.error)
       }
-      // Auto-switch between work and break
+
       if (isBreak) {
         const workTime = 25 * 60
-        setTimeLeft(workTime) // Back to 25 minutes work
-        setInitialTime(workTime) // Update initial time
+        setTimeLeft(workTime)
+        setInitialTime(workTime)
         setIsBreak(false)
       } else {
         const breakTime = 5 * 60
-        setTimeLeft(breakTime) // 5 minutes break
-        setInitialTime(breakTime) // Update initial time
+        setTimeLeft(breakTime)
+        setInitialTime(breakTime)
         setIsBreak(true)
       }
     }
@@ -202,40 +218,47 @@ export function PomodoroTimer() {
 
   const progressPercentage = ((initialTime - timeLeft) / initialTime) * 100
 
-  const handleStart = () => setIsRunning(!isRunning)
+  const handleStart = () => {
+    if (isInSharedSession && !isHost) return
+    setIsRunning(!isRunning)
+  }
 
   const handleReset = () => {
+    if (isInSharedSession && !isHost) return
     setIsRunning(false)
     const resetTime = isBreak ? 5 * 60 : 25 * 60
     setTimeLeft(resetTime)
-    setInitialTime(resetTime) // Reset initial time
+    setInitialTime(resetTime)
   }
 
   const handlePresetTime = (minutes: number) => {
+    if (isInSharedSession && !isHost) return
     setIsRunning(false)
     const timeInSeconds = minutes * 60
     setTimeLeft(timeInSeconds)
-    setInitialTime(timeInSeconds) // Set initial time
+    setInitialTime(timeInSeconds)
     setIsBreak(false)
   }
 
   const handleCustomTime = () => {
     const minutes = Number.parseInt(customTime)
     if (minutes > 0) {
+      if (isInSharedSession && !isHost) return
       setIsRunning(false)
       const timeInSeconds = minutes * 60
       setTimeLeft(timeInSeconds)
-      setInitialTime(timeInSeconds) // Set initial time
+      setInitialTime(timeInSeconds)
       setIsBreak(false)
       setCustomTime("")
     }
   }
 
   const handleBreak = () => {
+    if (isInSharedSession && !isHost) return
     setIsRunning(false)
     const breakTime = 5 * 60
     setTimeLeft(breakTime)
-    setInitialTime(breakTime) // Set initial time
+    setInitialTime(breakTime)
     setIsBreak(true)
   }
 
@@ -244,12 +267,16 @@ export function PomodoroTimer() {
       <Confetti show={showConfetti} />
 
       <audio ref={audioRef} preload="auto">
-        <source src="/elegant-chime-completion-sound.png" type="audio/mpeg" />
+        <source
+          src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSuBzvLZiTYIGGS57OihUBELTKXh8bllHAU2jdXvzn0pBSh+zPDajzsKElyx6OyrWBQLSKHf8sFuIwUugdDx2Ik2CBdju+zooVARC0yl4fG5ZRwFN43V7859KQUnfszw2o87ChJcsejtq1gVC0ih3/LBbiMFL4HQ8diJNggXY7vs6KFQEQtMpeHxuWUcBTeN1e/OfSkFJ37M8NqPOwsSXLHo7atYFQtIod/ywW4jBS+B0PHYiTYIF2O77OihUBELTKXh8bllHAU3jdXvzn0pBSd+zPDajzsKElyx6O2rWBULSKHf8sFuIwUvgdDx2Ik2CBdju+zooVARC0yl4fG5ZRwFN43V7859KQUnfszw2o87ChJcsejtq1gVC0ih3/LBbiMFL4HQ8diJNggXY7vs6KFQEQtMpeHxuWUcBTeN1e/OfSkFJ37M8NqPOwoSXLHo7Q=="
+          type="audio/wav"
+        />
       </audio>
 
       <div className="text-center space-y-6">
         <div className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
           {isBreak ? "Break Time" : "Focus Time"}
+          {isInSharedSession && <span className="ml-2 text-xs">{isHost ? "(Host)" : "(Participant)"}</span>}
         </div>
 
         <div className="relative flex items-center justify-center">
@@ -287,7 +314,7 @@ export function PomodoroTimer() {
 
       {/* Control Buttons */}
       <div className="flex items-center space-x-4">
-        <Button onClick={handleStart} size="lg" className="h-12 px-8">
+        <Button onClick={handleStart} size="lg" className="h-12 px-8" disabled={isInSharedSession && !isHost}>
           {isRunning ? (
             <>
               <Pause className="mr-2 h-4 w-4" />
@@ -301,12 +328,24 @@ export function PomodoroTimer() {
           )}
         </Button>
 
-        <Button onClick={handleReset} variant="outline" size="lg" className="h-12 px-8 bg-transparent">
+        <Button
+          onClick={handleReset}
+          variant="outline"
+          size="lg"
+          className="h-12 px-8 bg-transparent"
+          disabled={isInSharedSession && !isHost}
+        >
           <RotateCcw className="mr-2 h-4 w-4" />
           Reset
         </Button>
 
-        <Button onClick={handleBreak} variant="outline" size="lg" className="h-12 px-8 bg-transparent">
+        <Button
+          onClick={handleBreak}
+          variant="outline"
+          size="lg"
+          className="h-12 px-8 bg-transparent"
+          disabled={isInSharedSession && !isHost}
+        >
           <Coffee className="mr-2 h-4 w-4" />
           Break
         </Button>
@@ -323,6 +362,7 @@ export function PomodoroTimer() {
               variant="secondary"
               size="sm"
               className="h-10 px-4"
+              disabled={isInSharedSession && !isHost}
             >
               {minutes}m
             </Button>
@@ -342,17 +382,22 @@ export function PomodoroTimer() {
             className="w-24 text-center"
             min="1"
             max="999"
+            disabled={isInSharedSession && !isHost}
           />
           <Button
             onClick={handleCustomTime}
             variant="outline"
             size="sm"
-            disabled={!customTime || Number.parseInt(customTime) <= 0}
+            disabled={!customTime || Number.parseInt(customTime) <= 0 || (isInSharedSession && !isHost)}
           >
             Set
           </Button>
         </div>
       </div>
+
+      {isInSharedSession && !isHost && (
+        <div className="text-xs text-muted-foreground text-center">Only the host can control the timer</div>
+      )}
     </div>
   )
 }
